@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en-us">
+
+<head>
+  <meta charset="UTF-8">
+  <title>discrpg - Your Discord Music Bot Controller!</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+
+<body class="cyber-bg">
+  <div class="scanlines"></div>
+
+  <header class="topbar container-fluid">
+    <div class="d-flex align-items-center justify-content-between">
+      <h1 class="brand">
+        <span class="accent">disc</span>.music<span class="blink">_</span>
+      </h1>
+      <div class="topbar-actions">
+        <button id="lang-toggle" type="button" class="lang-toggle-btn" title="Trocar idioma / Switch language">PT-BR</button>
+        <div id="bot-status" class="status-chip m-0" role="status" aria-live="polite">
+          <span class="dot dot-muted"></span>
+          <span class="label" data-i18n="status.offline">Offline</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container-fluid main-layout py-4">
+    <div class="row gx-3">
+      <!-- Bot Parameters -->
+      <section class="col-lg-3 mb-4">
+        <div class="panel">
+          <h2 class="panel-title"><span class="dot dot-cyan"></span> <span data-i18n="botParams.title">Bot Parameters</span></h2>
+
+          <form id="start-form" action="{{ url_for('start_bot') }}" method="POST" class="grid-form mb-3">
+            <label for="bot_token" data-i18n="botParams.tokenLabel">Token</label>
+            <input type="password" id="bot_token" name="bot_token" required placeholder="Bot Token" data-i18n-placeholder="botParams.tokenPlaceholder">
+
+            <label for="voice_channel_id" data-i18n="botParams.voiceLabel">Voice Channel ID</label>
+            <input type="text" id="voice_channel_id" name="voice_channel_id" required placeholder="1234567890" data-i18n-placeholder="botParams.voicePlaceholder">
+
+            <div class="bot-actions">
+              <button id="start-btn" type="submit" class="btn-cyber" data-i18n="botParams.start">Start Bot</button>
+              <form id="disconnect-form" action="{{ url_for('disconnect_bot') }}" method="POST">
+                <button id="disconnect-btn" type="submit" class="btn-cyber" disabled data-i18n="botParams.disconnect">Disconnect</button>
+              </form>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Player -->
+      <section class="col-lg-5 mb-4">
+        <div class="panel">
+          <h2 class="panel-title"><span class="dot dot-magenta"></span> <span data-i18n="player.title">Player</span></h2>
+
+          <form id="add-form" action="{{ url_for('add_to_queue') }}" method="POST" class="grid-form">
+            <label for="music_link" data-i18n="player.addLink">Add link</label>
+            <input type="text" id="music_link" name="music_link" required placeholder="https://youtu.be/..." data-i18n-placeholder="player.linkPlaceholder">
+            <div class="form-actions">
+              <button id="add-submit" type="submit" class="btn-cyber" data-i18n="player.addToQueue">Add to Queue</button>
+            </div>
+          </form>
+
+            <div class="controls d-flex align-items-center justify-content-center gap-2 mt-3 flex-wrap">
+              <form action="{{ url_for('play') }}" method="POST">
+                <button id="play-btn" class="icon-btn" type="submit" title="Play" data-i18n-title="player.playTitle">
+                  <svg viewBox="0 0 24 24" width="24" height="24"><polygon points="6,4 20,12 6,20" /></svg>
+                </button>
+              </form>
+              <form action="{{ url_for('pause') }}" method="POST">
+                <button id="pause-btn" class="icon-btn" type="submit" title="Pause" data-i18n-title="player.pauseTitle">
+                  <svg viewBox="0 0 24 24" width="24" height="24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                </button>
+              </form>
+              <form action="{{ url_for('stop') }}" method="POST">
+                <button id="stop-btn" class="icon-btn" type="submit" title="Stop" data-i18n-title="player.stopTitle">
+                  <svg viewBox="0 0 24 24" width="24" height="24"><rect x="6" y="6" width="12" height="12"/></svg>
+                </button>
+              </form>
+              <form action="{{ url_for('skip') }}" method="POST">
+                <button id="skip-btn" class="icon-btn" type="submit" title="Skip" data-i18n-title="player.skipTitle">
+                  <svg viewBox="0 0 24 24" width="24" height="24">
+                    <polygon points="5,4 14,12 5,20"/>
+                    <rect x="16" y="4" width="3" height="16"/>
+                  </svg>
+                </button>
+              </form>
+              <button id="repeat-btn" class="icon-btn" type="button" title="Repeat Track" data-i18n-title="player.repeatTitle">
+                <svg viewBox="0 0 24 24" width="24" height="24">
+                  <path d="M4 7h11a4 4 0 0 1 0 8H6"/>
+                  <polyline points="6 3 4 7 6 11"/>
+                  <path d="M20 17H9a4 4 0 0 1 0-8h9"/>
+                  <polyline points="18 21 20 17 18 13"/>
+                </svg>
+              </button>
+            </div>
+
+          <div class="volume mt-4">
+            <label for="volume" data-i18n="player.volume">Volume</label>
+            <div class="slider-row">
+              <input type="range" id="volume" name="volume" min="0" max="100" value="50" step="1" class="slider-cyber">
+              <output for="volume" class="vol-out">50%</output>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Queue -->
+      <section class="col-lg-4 mb-4">
+        <div class="panel">
+          <h2 class="panel-title"><span class="dot dot-lime"></span> <span data-i18n="queue.title">Queue</span></h2>
+
+          <div class="queue-tools mb-3">
+            <form action="{{ url_for('import_local_folder') }}" method="POST" enctype="multipart/form-data" class="grid-form">
+              <label for="music_files" data-i18n="queue.importLabel">Importar pasta (.webm)</label>
+              <input id="music_files" name="music_files" type="file" accept=".webm" webkitdirectory directory multiple>
+              <button type="submit" class="btn-cyber" data-i18n="queue.importBtn">Importar músicas</button>
+            </form>
+
+            <form action="{{ url_for('set_play_now_keep') }}" method="POST" class="mt-2">
+              <input type="hidden" name="enabled" value="0">
+              <label class="queue-switch" for="persistir-musicas">
+                <input
+                  id="persistir-musicas"
+                  type="checkbox"
+                  name="enabled"
+                  value="1"
+                  {% if play_now_keep %}checked{% endif %}
+                  onchange="this.form.submit()">
+                <span class="queue-switch-track" aria-hidden="true">
+                  <span class="queue-switch-thumb"></span>
+                </span>
+                <span class="queue-switch-label" data-i18n="queue.persistLabel">Persistir Músicas</span>
+              </label>
+            </form>
+          </div>
+
+          <ul id="queue" class="queue-list" aria-live="polite"></ul>
+          <small class="text-muted d-block mt-2" style="font-size:.7rem;" data-i18n="queue.hint">Arraste para reordenar. Ações: ▶ = Play Now • ✕ = Remover</small>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="container py-3 footer-note">
+    <small>Copyright 2025 Renato "revivedp" Justino.</small>
+  </footer>
+
+  <script>
+    try{
+      const v = localStorage.getItem('ui.volume');
+      if(v!==null){
+        document.addEventListener('DOMContentLoaded', ()=>{
+          const s = document.getElementById('volume');
+          if(s){
+            const iv = Math.max(0,Math.min(100,parseInt(v,10)));
+            s.value = iv;
+            const o = s.nextElementSibling;
+            if(o) o.textContent = iv + '%';
+          }
+        });
+      }
+    }catch(e){}
+
+    (function(){
+      const I18N = {
+        'pt-BR': {
+          'status.online': 'Online',
+          'status.offline': 'Offline',
+          'botParams.title': 'Parâmetros do Bot',
+          'botParams.tokenLabel': 'Token',
+          'botParams.tokenPlaceholder': 'Token do Bot',
+          'botParams.voiceLabel': 'ID do Canal de Voz',
+          'botParams.voicePlaceholder': '1234567890',
+          'botParams.start': 'Iniciar Bot',
+          'botParams.disconnect': 'Desconectar',
+          'player.title': 'Player',
+          'player.addLink': 'Adicionar link',
+          'player.linkPlaceholder': 'https://youtu.be/...',
+          'player.addToQueue': 'Adicionar na Fila',
+          'player.playTitle': 'Tocar',
+          'player.pauseTitle': 'Pausar',
+          'player.stopTitle': 'Parar',
+          'player.skipTitle': 'Pular',
+          'player.repeatTitle': 'Repetir Música',
+          'player.volume': 'Volume',
+          'queue.title': 'Fila',
+          'queue.importLabel': 'Importar pasta (.webm)',
+          'queue.importBtn': 'Importar músicas',
+          'queue.persistLabel': 'Persistir Músicas',
+          'queue.hint': 'Arraste para reordenar. Ações: ▶ = Play Now • ✕ = Remover',
+          'queue.playNowTitle': 'Tocar agora',
+          'queue.deleteTitle': 'Excluir',
+          'queue.adding': 'Baixando...'
+        },
+        'en-US': {
+          'status.online': 'Online',
+          'status.offline': 'Offline',
+          'botParams.title': 'Bot Parameters',
+          'botParams.tokenLabel': 'Token',
+          'botParams.tokenPlaceholder': 'Bot Token',
+          'botParams.voiceLabel': 'Voice Channel ID',
+          'botParams.voicePlaceholder': '1234567890',
+          'botParams.start': 'Start Bot',
+          'botParams.disconnect': 'Disconnect',
+          'player.title': 'Player',
+          'player.addLink': 'Add link',
+          'player.linkPlaceholder': 'https://youtu.be/...',
+          'player.addToQueue': 'Add to Queue',
+          'player.playTitle': 'Play',
+          'player.pauseTitle': 'Pause',
+          'player.stopTitle': 'Stop',
+          'player.skipTitle': 'Skip',
+          'player.repeatTitle': 'Repeat Track',
+          'player.volume': 'Volume',
+          'queue.title': 'Queue',
+          'queue.importLabel': 'Import folder (.webm)',
+          'queue.importBtn': 'Import songs',
+          'queue.persistLabel': 'Persist Songs',
+          'queue.hint': 'Drag to reorder. Actions: ▶ = Play Now • ✕ = Remove',
+          'queue.playNowTitle': 'Play now',
+          'queue.deleteTitle': 'Delete',
+          'queue.adding': 'Downloading...'
+        }
+      };
+
+      const LANG_KEY = 'ui.lang';
+      const langBtn = document.getElementById('lang-toggle');
+
+      function resolveLang(value){
+        return value === 'en-US' ? 'en-US' : 'pt-BR';
+      }
+
+      function t(key){
+        const lang = resolveLang(window.__appLang);
+        return (I18N[lang] && I18N[lang][key]) || key;
+      }
+
+      function updateStatusLabelByDot(){
+        const chip = document.getElementById('bot-status');
+        if(!chip) return;
+        const dot = chip.querySelector('.dot');
+        const label = chip.querySelector('.label');
+        if(!label || !dot) return;
+        const online = dot.classList.contains('dot-lime');
+        label.textContent = online ? t('status.online') : t('status.offline');
+      }
+
+      function applyLanguage(lang){
+        const next = resolveLang(lang);
+        window.__appLang = next;
+        localStorage.setItem(LANG_KEY, next);
+        document.documentElement.lang = next;
+
+        document.querySelectorAll('[data-i18n]').forEach(el=>{
+          const key = el.getAttribute('data-i18n');
+          el.textContent = t(key);
+        });
+
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
+          const key = el.getAttribute('data-i18n-placeholder');
+          el.setAttribute('placeholder', t(key));
+        });
+
+        document.querySelectorAll('[data-i18n-title]').forEach(el=>{
+          const key = el.getAttribute('data-i18n-title');
+          el.setAttribute('title', t(key));
+        });
+
+        if(langBtn){
+          langBtn.textContent = next;
+          langBtn.setAttribute('aria-label', next === 'pt-BR' ? 'Switch to English' : 'Mudar para Português');
+        }
+
+        updateStatusLabelByDot();
+        document.dispatchEvent(new Event('app-language-changed'));
+      }
+
+      window.__t = t;
+
+      document.addEventListener('DOMContentLoaded', ()=>{
+        const saved = resolveLang(localStorage.getItem(LANG_KEY));
+        applyLanguage(saved);
+
+        if(langBtn){
+          langBtn.addEventListener('click', ()=>{
+            const next = window.__appLang === 'pt-BR' ? 'en-US' : 'pt-BR';
+            applyLanguage(next);
+          });
+        }
+      });
+    })();
+  </script>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <script src="{{ url_for('static', filename='js/RenderQueue.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/VolumeSlider.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/SetStatus.js') }}"></script>
+</body>
+</html>
