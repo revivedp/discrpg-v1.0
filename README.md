@@ -10,6 +10,8 @@ O projeto inicia dois processos (web e bot) em paralelo:
 - `disc_music.bot`: bot do Discord + fila/stream.
 - `disc_music.runner`: orquestra os dois processos e cuida de encerramento limpo.
 
+<img width="1904" height="937" alt="image" src="https://github.com/user-attachments/assets/361ae954-7df8-4ec5-a210-1afb7598ab03" />
+
 ## Estrutura de pastas
 
 ```
