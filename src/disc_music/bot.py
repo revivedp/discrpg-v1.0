@@ -1,4 +1,5 @@
-import socketio, discord, yt_dlp, asyncio, time, uuid
+import socketio, discord, yt_dlp, asyncio, time, uuid, os
+from dotenv import load_dotenv
 from discord.ext import commands
 from threading import Thread, Lock
 from pathlib import Path
@@ -7,6 +8,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 TOKEN = None
 VOICE_CHANNEL_ID = None
+load_dotenv()
+API_HOST = os.getenv("DISC_MUSIC_HOST", "127.0.0.1")
+API_PORT = os.getenv("DISC_MUSIC_PORT", "5000")
+SIO_URL = f"http://{API_HOST}:{API_PORT}"
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -19,7 +24,7 @@ desired_volume = 0.5
 bot = commands.Bot(command_prefix="!", intents=intents)
 _bot_thread = None
 
-CACHE_DIR = Path(__file__).parent / "cache"
+CACHE_DIR = Path(os.getenv("DISC_MUSIC_CACHE_DIR", Path.cwd() / "cache"))
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 backend_queue = deque()
@@ -453,7 +458,7 @@ def on_disconnect_bot():
 if __name__ == "__main__":
     for _ in range(120):
         try:
-            sio.connect("http://127.0.0.1:5000", wait_timeout=5)
+            sio.connect(SIO_URL, wait_timeout=5)
             break
         except Exception as e:
             print(f"[socketio] connect failed: {e}; retrying...")

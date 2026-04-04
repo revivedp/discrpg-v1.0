@@ -1,21 +1,31 @@
-from app import app, socketio
+import os
 from flask import render_template, redirect, request
 from pathlib import Path
 from uuid import uuid4
 from werkzeug.utils import secure_filename
+
+from .app import app, socketio
 
 BOT_SID = None
 BOT_ONLINE = False
 LAST_VOLUME = 50  # novo
 PLAY_NOW_KEEP = False
 REPEAT_ENABLED = False
+DEFAULT_BOT_TOKEN = os.getenv("DISC_MUSIC_BOT_TOKEN", "")
+DEFAULT_VOICE_CHANNEL_ID = os.getenv("DISC_MUSIC_VOICE_CHANNEL_ID", "")
 
-IMPORT_DIR = Path(__file__).parent / "cache"
-IMPORT_DIR.mkdir(parents=True, exist_ok=True)
+CACHE_DIR = Path(os.getenv("DISC_MUSIC_CACHE_DIR", Path.cwd() / "cache"))
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
+IMPORT_DIR = CACHE_DIR
 
 @app.route('/')
 def index():
-    return render_template('index.html', play_now_keep=PLAY_NOW_KEEP)
+    return render_template(
+        'index.html',
+        play_now_keep=PLAY_NOW_KEEP,
+        default_token=DEFAULT_BOT_TOKEN,
+        default_voice_channel_id=DEFAULT_VOICE_CHANNEL_ID,
+    )
 
 @app.route('/start_bot', methods=['POST'])
 def start_bot():
