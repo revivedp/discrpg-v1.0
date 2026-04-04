@@ -60,27 +60,84 @@ def run_coro_safe(coro):
         return asyncio.run_coroutine_threadsafe(coro, bot.loop)
 
 def download_track(link: str):
-    ydl_opts = {
-        "format": "bestaudio/best",
+    base_opts = {
         "quiet": True,
         "no_warnings": True,
         "default_search": "auto",
         "noplaylist": True,
+        "ignoreconfig": True,
         "outtmpl": str(CACHE_DIR / "%(id)s.%(ext)s"),
     }
+
+    selected_webm_format = None
     try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(link, download=True)
+        probe_opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "default_search": "auto",
+            "noplaylist": True,
+            "ignoreconfig": True,
+        }
+        with yt_dlp.YoutubeDL(probe_opts) as ydl:
+            info = ydl.extract_info(link, download=False)
             if "entries" in info:
                 info = info["entries"][0]
-            filepath = info.get("requested_downloads", [{}])[0].get("filepath")
-            if not filepath:
-                filepath = ydl.prepare_filename(info)
-            title = info.get("title", str(link))
-            return {"id": str(uuid.uuid4()), "title": title, "filepath": filepath}
+
+            formats = info.get("formats", [])
+            webm_audio_only = [
+                f for f in formats
+                if f.get("format_id")
+                and f.get("ext") == "webm"
+                and f.get("acodec") not in (None, "none")
+                and f.get("vcodec") in (None, "none")
+            ]
+            webm_with_audio = [
+                f for f in formats
+                if f.get("format_id")
+                and f.get("ext") == "webm"
+                and f.get("acodec") not in (None, "none")
+            ]
+
+            candidates = webm_audio_only or webm_with_audio
+            if candidates:
+                candidates.sort(
+                    key=lambda f: (
+                        f.get("abr") or 0,
+                        f.get("tbr") or 0,
+                        f.get("asr") or 0,
+                    ),
+                    reverse=True,
+                )
+                selected_webm_format = candidates[0].get("format_id")
     except Exception as e:
-        print(f"Download error: {e}")
-        return None
+        print(f"[yt] format probe failed: {e}")
+
+    format_candidates = [f for f in [selected_webm_format, "bestaudio[ext=webm]", "best[ext=webm]"] if f]
+
+    for fmt in format_candidates:
+        ydl_opts = {**base_opts, "format": fmt}
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(link, download=True)
+                if "entries" in info:
+                    info = info["entries"][0]
+                filepath = info.get("requested_downloads", [{}])[0].get("filepath")
+                if not filepath:
+                    filepath = ydl.prepare_filename(info)
+                title = info.get("title", str(link))
+                return {"id": str(uuid.uuid4()), "title": title, "filepath": filepath}
+        except yt_dlp.utils.DownloadError as e:
+            # Retry with a broader selector only for unavailable format errors.
+            if "Requested format is not available" in str(e):
+                continue
+            print(f"Download error: {e}")
+            return None
+        except Exception as e:
+            print(f"Download error: {e}")
+            return None
+
+    print("Download error: requested WebM format unavailable after fallback attempts")
+    return None
 
 def emit_queue_update():
     with queue_lock:
