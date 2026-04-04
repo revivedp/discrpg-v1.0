@@ -12,6 +12,7 @@ intents = discord.Intents.default()
 intents.message_content = True
 intents.voice_states = True
 voice_client = None
+voice_connect_lock = asyncio.Lock()
 
 desired_volume = 0.5
 
@@ -96,21 +97,59 @@ async def _make_source(filepath: str, is_url: bool):
 
 async def ensure_voice_connected():
     global voice_client
-    channel = bot.get_channel(VOICE_CHANNEL_ID)
-    if not channel or not isinstance(channel, discord.VoiceChannel):
-        print("Couldn't find voice channel!")
-        return
-    guild = channel.guild
-    if guild.voice_client and guild.voice_client.is_connected():
-        voice_client = guild.voice_client
-        if voice_client.channel.id != channel.id:
-            await voice_client.move_to(channel)
-    else:
-        voice_client = await channel.connect()
+    async with voice_connect_lock:
+        channel = bot.get_channel(VOICE_CHANNEL_ID)
+        if not channel or not isinstance(channel, discord.VoiceChannel):
+            print("Couldn't find voice channel!")
+            return
+
+        guild = channel.guild
+        last_exc = None
+        for attempt in range(1, 4):
+            try:
+                existing = guild.voice_client
+                if existing and existing.is_connected():
+                    voice_client = existing
+                    if voice_client.channel.id != channel.id:
+                        await voice_client.move_to(channel)
+                    return
+
+                # Cleanup stale reference before a fresh connect attempt.
+                if existing:
+                    try:
+                        await existing.disconnect(force=True)
+                    except Exception:
+                        pass
+                    await asyncio.sleep(0.35)
+
+                # reconnect=False prevents discord.py from retrying indefinitely when
+                # the voice websocket handshake fails (e.g. close 4017).
+                voice_client = await channel.connect(timeout=20.0, reconnect=False)
+                return
+            except discord.errors.ConnectionClosed as e:
+                last_exc = e
+                voice_client = None
+                print(f"[voice] websocket closed during connect (attempt {attempt}/3): code={getattr(e, 'code', None)}")
+            except asyncio.TimeoutError as e:
+                last_exc = e
+                voice_client = None
+                print(f"[voice] connect timeout (attempt {attempt}/3)")
+            except Exception as e:
+                last_exc = e
+                voice_client = None
+                print(f"[voice] connect failed (attempt {attempt}/3): {e}")
+
+            if attempt < 3:
+                await asyncio.sleep(0.8 * attempt)
+
+        raise last_exc if last_exc else RuntimeError("Voice connect failed")
 
 async def ensure_playing():
     global LAST_PLAYED
-    await ensure_voice_connected()
+    try:
+        await ensure_voice_connected()
+    except Exception:
+        return
     if not voice_client or voice_client.is_playing() or (hasattr(voice_client, "is_paused") and voice_client.is_paused()):
         return
     with queue_lock:
@@ -143,6 +182,7 @@ async def ensure_playing():
         if err:
             print(f"Playback error: {err}")
         try:
+            should_continue = False
             if REPEAT_CURRENT and LAST_PLAYED and not SKIP_REPEAT_ONCE:
                 with queue_lock:
                     if PLAY_NOW_KEEP and not LAST_PLAYED.get("_shadow"):
@@ -152,9 +192,11 @@ async def ensure_playing():
                         backend_queue.appendleft(shadow)
                     elif not LAST_PLAYED.get("_shadow"):
                         backend_queue.appendleft(LAST_PLAYED)
+                should_continue = True
             if SKIP_REPEAT_ONCE:
                 SKIP_REPEAT_ONCE = False
-            if bot.loop and not bot.loop.is_closed():
+                should_continue = True
+            if should_continue and bot.loop and not bot.loop.is_closed():
                 bot.loop.call_soon_threadsafe(asyncio.create_task, ensure_playing())
         except Exception as e2:
             print(f"after error: {e2}")
@@ -189,7 +231,10 @@ async def pause_playback():
         voice_client.pause()
 
 async def play_or_resume():
-    await ensure_voice_connected()
+    try:
+        await ensure_voice_connected()
+    except Exception:
+        return
     if not voice_client:
         return
     if hasattr(voice_client, "is_paused") and voice_client.is_paused():
@@ -197,7 +242,8 @@ async def play_or_resume():
         return
     if voice_client.is_playing():
         return
-    await ensure_playing()
+    # Do not auto-start queue; only resume if paused.
+    return
 
 sio = socketio.Client()
 
@@ -235,16 +281,25 @@ def on_flask_import_files(data):
 
     added = 0
     with queue_lock:
+        existing_titles = {str(item.get("title", "")).strip().lower() for item in backend_queue}
+        seen_titles = set()
+    with queue_lock:
         for track in tracks:
             filepath = track.get("filepath")
             if not filepath:
                 continue
             title = track.get("title") or Path(filepath).stem
+            title_key = str(title).strip().lower()
+            if not title_key:
+                continue
+            if title_key in existing_titles or title_key in seen_titles:
+                continue
             backend_queue.append({
                 "id": str(uuid.uuid4()),
                 "title": title,
                 "filepath": filepath,
             })
+            seen_titles.add(title_key)
             added += 1
 
     if added:
@@ -396,7 +451,7 @@ def on_disconnect_bot():
     _bot_thread = None
 
 if __name__ == "__main__":
-    for _ in range(20):
+    for _ in range(120):
         try:
             sio.connect("http://127.0.0.1:5000", wait_timeout=5)
             break

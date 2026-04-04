@@ -7,7 +7,8 @@ BOT_PATH = os.path.join(BASE_DIR, "bot.py")
 CACHE_DIR = os.path.join(BASE_DIR, "cache")
 PYCACHE_DIR = os.path.join(BASE_DIR, "__pycache__")
 
-python_exec = sys.executable
+VENV_PYTHON = os.path.join(BASE_DIR, ".venv", "Scripts", "python.exe")
+python_exec = VENV_PYTHON if os.path.exists(VENV_PYTHON) else sys.executable
 
 def clean_cache():
     for d in (CACHE_DIR, PYCACHE_DIR):

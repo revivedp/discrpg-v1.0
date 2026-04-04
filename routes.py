@@ -8,6 +8,7 @@ BOT_SID = None
 BOT_ONLINE = False
 LAST_VOLUME = 50  # novo
 PLAY_NOW_KEEP = False
+REPEAT_ENABLED = False
 
 IMPORT_DIR = Path(__file__).parent / "cache"
 IMPORT_DIR.mkdir(parents=True, exist_ok=True)
@@ -62,12 +63,14 @@ def on_request_status_ping():
     socketio.emit('bot_status', {'online': BOT_ONLINE}, to=request.sid)
     socketio.emit('volume_state', {'volume': LAST_VOLUME}, to=request.sid)
     socketio.emit('play_now_keep_state', {'enabled': PLAY_NOW_KEEP}, to=request.sid)
+    socketio.emit('repeat_state', {'repeat': REPEAT_ENABLED}, to=request.sid)
 
 @socketio.on('connect')
 def on_ws_connect():
     socketio.emit('bot_status', {'online': BOT_ONLINE}, to=request.sid)
     socketio.emit('volume_state', {'volume': LAST_VOLUME}, to=request.sid)
     socketio.emit('play_now_keep_state', {'enabled': PLAY_NOW_KEEP}, to=request.sid)
+    socketio.emit('repeat_state', {'repeat': REPEAT_ENABLED}, to=request.sid)
 
 @socketio.on('disconnect')
 def on_ws_disconnect():
@@ -112,7 +115,10 @@ def on_queue_play_now(data):
 
 @socketio.on('set_repeat')
 def on_set_repeat(data):
-    socketio.emit('flask_set_repeat', data)
+    global REPEAT_ENABLED
+    REPEAT_ENABLED = bool((data or {}).get('repeat'))
+    socketio.emit('flask_set_repeat', {'repeat': REPEAT_ENABLED})
+    socketio.emit('repeat_state', {'repeat': REPEAT_ENABLED})
 
 @socketio.on('repeat_state')
 def on_repeat_state(data):

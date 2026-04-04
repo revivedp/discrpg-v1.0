@@ -12,4 +12,4 @@ if __name__ == "__main__":
     HOST = "127.0.0.1"
     PORT = 5000
 
-    socketio.run(app, host=HOST, port=PORT, debug=True, use_reloader=False)
+    socketio.run(app, host=HOST, port=PORT, debug=False, use_reloader=False)
