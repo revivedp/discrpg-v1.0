@@ -58,7 +58,6 @@ cp .env.example .env
 
 3) Inicie com um clique
 
-- Windows: `scripts\\run.bat` (duplo clique)
 - Windows (PowerShell): `scripts\\run.ps1`
 - Linux/macOS: `scripts/run.sh` (talvez precise `chmod +x scripts/run.sh`)
 
