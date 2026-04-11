@@ -1,13 +1,13 @@
 # disc.music
 
-Controlador web para um bot de musica no Discord, com interface web, fila e controle de volume.
+Controlador web para um bot de musica no Discord, com interface web, lista de musicas e controle de volume.
 
 ## Visao geral
 
 O projeto inicia dois processos (web e bot) em paralelo:
 
 - `disc_music.app`: servidor Flask + Socket.IO.
-- `disc_music.bot`: bot do Discord + fila/stream.
+- `disc_music.bot`: bot do Discord + reproducao sob demanda.
 - `disc_music.runner`: orquestra os dois processos e cuida de encerramento limpo.
 
 <img width="1904" height="937" alt="image" src="https://github.com/user-attachments/assets/361ae954-7df8-4ec5-a210-1afb7598ab03" />
@@ -85,8 +85,8 @@ make run
 
 1) O servidor web sobe em `DISC_MUSIC_HOST:DISC_MUSIC_PORT`.
 2) A interface envia comandos via Socket.IO.
-3) O bot conecta ao canal de voz informado e controla a fila.
-4) O repeat e a fila sao controlados via eventos websocket.
+3) O bot conecta ao canal de voz informado e toca apenas quando voce clicar ▶ em uma musica da lista.
+4) O repeat (loop) repete a musica atual; ao terminar sem repeat, a reproducao para.
 
 ## Troubleshooting
 

@@ -3,7 +3,6 @@ from dotenv import load_dotenv
 from discord.ext import commands
 from threading import Thread, Lock
 from pathlib import Path
-from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
 TOKEN = None
@@ -27,15 +26,15 @@ _bot_thread = None
 CACHE_DIR = Path(os.getenv("DISC_MUSIC_CACHE_DIR", Path.cwd() / "cache"))
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
-backend_queue = deque()
-queue_lock = Lock()
+tracks = []
+tracks_lock = Lock()
 executor = ThreadPoolExecutor(max_workers=2)
 
-# New playback control flags
+# Playback control flags
 REPEAT_CURRENT = False
 LAST_PLAYED = None
-SKIP_REPEAT_ONCE = False
-PLAY_NOW_KEEP = False
+CURRENT_TRACK_ID = None
+CURRENT_PLAY_ID = None
 
 def _run_bot():
     bot.run(TOKEN)
@@ -139,17 +138,25 @@ def download_track(link: str):
     print("Download error: requested WebM format unavailable after fallback attempts")
     return None
 
-def emit_queue_update():
-    with queue_lock:
-        q = [
+def emit_tracks_update():
+    with tracks_lock:
+        payload = [
             {"id": item["id"], "title": item["title"]}
-            for item in backend_queue
-            if not item.get("_shadow")
+            for item in tracks
         ]
     try:
-        sio.emit("bot_queue_update", {"queue": q})
+        sio.emit("bot_tracks_update", {"tracks": payload})
     except Exception as e:
         print(f"Emit error: {e}")
+
+def _get_track_by_id(track_id: str):
+    if not track_id:
+        return None
+    with tracks_lock:
+        for item in tracks:
+            if item.get("id") == track_id:
+                return item
+    return None
 
 async def _make_source(filepath: str, is_url: bool):
     ffmpeg_opts = {"options": "-vn -loglevel error -hide_banner -nostdin"}
@@ -206,31 +213,33 @@ async def ensure_voice_connected():
 
         raise last_exc if last_exc else RuntimeError("Voice connect failed")
 
-async def ensure_playing():
-    global LAST_PLAYED
+async def play_track(track: dict):
+    global LAST_PLAYED, CURRENT_TRACK_ID, CURRENT_PLAY_ID
+    if not track:
+        return
+
     try:
         await ensure_voice_connected()
     except Exception:
         return
-    if not voice_client or voice_client.is_playing() or (hasattr(voice_client, "is_paused") and voice_client.is_paused()):
+    if not voice_client:
         return
-    with queue_lock:
-        next_item = None
-        if backend_queue:
-            if PLAY_NOW_KEEP:
-                head = backend_queue[0]
-                if head.get("_shadow"):
-                    next_item = backend_queue.popleft()
-                else:
-                    next_item = head
-                    backend_queue.rotate(-1)
-            else:
-                next_item = backend_queue.popleft()
-    if not next_item:
+
+    # Invalidate any pending after() from previous playback.
+    play_id = str(uuid.uuid4())
+    CURRENT_PLAY_ID = play_id
+    CURRENT_TRACK_ID = track.get("id")
+    LAST_PLAYED = track
+
+    if voice_client.is_playing() or (hasattr(voice_client, "is_paused") and voice_client.is_paused()):
+        try:
+            voice_client.stop()
+        except Exception:
+            pass
+
+    filepath = track.get("filepath")
+    if not filepath:
         return
-    filepath = next_item["filepath"]
-    LAST_PLAYED = next_item
-    emit_queue_update()
     is_url = isinstance(filepath, str) and filepath.startswith(("http://", "https://"))
     try:
         source = await _make_source(filepath, is_url)
@@ -239,49 +248,36 @@ async def ensure_playing():
         return
     source = discord.PCMVolumeTransformer(source, volume=desired_volume)
 
-    def _after(err):
-        global SKIP_REPEAT_ONCE, REPEAT_CURRENT, LAST_PLAYED
+    def _after(err, _play_id=play_id):
+        global REPEAT_CURRENT, LAST_PLAYED, CURRENT_PLAY_ID
         if err:
             print(f"Playback error: {err}")
         try:
-            should_continue = False
-            if REPEAT_CURRENT and LAST_PLAYED and not SKIP_REPEAT_ONCE:
-                with queue_lock:
-                    if PLAY_NOW_KEEP and not LAST_PLAYED.get("_shadow"):
-                        shadow = dict(LAST_PLAYED)
-                        shadow["id"] = str(uuid.uuid4())
-                        shadow["_shadow"] = True
-                        backend_queue.appendleft(shadow)
-                    elif not LAST_PLAYED.get("_shadow"):
-                        backend_queue.appendleft(LAST_PLAYED)
-                should_continue = True
-            if SKIP_REPEAT_ONCE:
-                SKIP_REPEAT_ONCE = False
-                should_continue = True
-            if should_continue and bot.loop and not bot.loop.is_closed():
-                bot.loop.call_soon_threadsafe(asyncio.create_task, ensure_playing())
+            # Ignore callbacks from old playbacks.
+            if _play_id != CURRENT_PLAY_ID:
+                return
+            if REPEAT_CURRENT and LAST_PLAYED and bot.loop and not bot.loop.is_closed():
+                bot.loop.call_soon_threadsafe(asyncio.create_task, play_track(LAST_PLAYED))
         except Exception as e2:
             print(f"after error: {e2}")
 
-    voice_client.play(source, after=_after)
-    print(f"Playing: {next_item['title']}")
-
-async def skip_track():
-    global SKIP_REPEAT_ONCE
-    if voice_client and (voice_client.is_playing() or voice_client.is_paused()):
-        SKIP_REPEAT_ONCE = True
-        voice_client.stop()
-        return
-    await ensure_playing()
+    try:
+        voice_client.play(source, after=_after)
+        print(f"Playing: {track.get('title')}")
+    except Exception as e:
+        print(f"play failed: {e}")
 
 async def stop_playback(disconnect: bool = False):
-    global LAST_PLAYED
-    with queue_lock:
-        backend_queue.clear()
-    emit_queue_update()
+    global LAST_PLAYED, CURRENT_TRACK_ID, CURRENT_PLAY_ID
+    # Invalidate after() and stop current audio, but keep the track list.
+    CURRENT_PLAY_ID = str(uuid.uuid4())
+    CURRENT_TRACK_ID = None
     LAST_PLAYED = None
     if voice_client and (voice_client.is_playing() or voice_client.is_paused()):
-        voice_client.stop()
+        try:
+            voice_client.stop()
+        except Exception:
+            pass
     if disconnect and voice_client and voice_client.channel:
         try:
             await voice_client.disconnect(force=False)
@@ -304,7 +300,7 @@ async def play_or_resume():
         return
     if voice_client.is_playing():
         return
-    # Do not auto-start queue; only resume if paused.
+    # Do not auto-start anything; only resume if paused.
     return
 
 sio = socketio.Client()
@@ -321,32 +317,36 @@ def start_bot(data):
     _bot_thread = Thread(target=_run_bot, daemon=True)
     _bot_thread.start()
 
-@sio.on("flask_queue_add")
-def on_flask_queue_add(data):
+@sio.on("flask_track_add")
+def on_flask_track_add(data):
     if not data:
         return
-    link = data["music_link"]
+    link = data.get("music_link")
+    if not link:
+        return
     def work():
         track = download_track(link)
         if track:
-            with queue_lock:
-                backend_queue.append(track)
-            emit_queue_update()
-            # REMOVIDO auto-start: só tocará quando usuário apertar Play
+            with tracks_lock:
+                tracks.append(track)
+            emit_tracks_update()
     executor.submit(work)
 
-@sio.on("flask_import_files")
-def on_flask_import_files(data):
-    tracks = (data or {}).get("tracks", [])
-    if not tracks:
+@sio.on("flask_import_tracks")
+def on_flask_import_tracks(data):
+    _on_import_tracks(data)
+
+def _on_import_tracks(data):
+    imported_tracks = (data or {}).get("tracks", [])
+    if not imported_tracks:
         return
 
     added = 0
-    with queue_lock:
-        existing_titles = {str(item.get("title", "")).strip().lower() for item in backend_queue}
+    with tracks_lock:
+        existing_titles = {str(item.get("title", "")).strip().lower() for item in tracks}
         seen_titles = set()
-    with queue_lock:
-        for track in tracks:
+    with tracks_lock:
+        for track in imported_tracks:
             filepath = track.get("filepath")
             if not filepath:
                 continue
@@ -356,7 +356,7 @@ def on_flask_import_files(data):
                 continue
             if title_key in existing_titles or title_key in seen_titles:
                 continue
-            backend_queue.append({
+            tracks.append({
                 "id": str(uuid.uuid4()),
                 "title": title,
                 "filepath": filepath,
@@ -365,11 +365,11 @@ def on_flask_import_files(data):
             added += 1
 
     if added:
-        emit_queue_update()
+        emit_tracks_update()
 
-@sio.on("flask_request_queue")
-def on_request_queue():
-    emit_queue_update()
+@sio.on("flask_request_tracks")
+def on_request_tracks():
+    emit_tracks_update()
 
 @sio.on("play")
 def on_play():
@@ -379,16 +379,6 @@ def on_play():
 @sio.on("pause")
 def on_pause():
     fut = run_coro_safe(pause_playback())
-    if fut: fut.add_done_callback(lambda f: f.exception())
-
-@sio.on("skip")
-def on_skip():
-    fut = run_coro_safe(skip_track())
-    if fut: fut.add_done_callback(lambda f: f.exception())
-
-@sio.on("stop")
-def on_stop():
-    fut = run_coro_safe(stop_playback())
     if fut: fut.add_done_callback(lambda f: f.exception())
 
 @sio.on("flask_set_volume")
@@ -404,85 +394,44 @@ def on_flask_set_volume(data):
     except Exception as e:
         print(f"[volume] set failed: {e}")
 
-# New handlers
-@sio.on("flask_queue_reorder")
-def on_queue_reorder(data):
-    order = (data or {}).get("order", [])
-    if not order:
-        return
-    with queue_lock:
-        mapping = {item["id"]: item for item in backend_queue}
-        new_q = deque()
-        for _id in order:
-            if _id in mapping:
-                new_q.append(mapping[_id])
-        # append any leftover
-        for item in backend_queue:
-            if item["id"] not in order:
-                new_q.append(item)
-        backend_queue.clear()
-        backend_queue.extend(new_q)
-    emit_queue_update()
-
-@sio.on("flask_queue_delete")
-def on_queue_delete(data):
+@sio.on("flask_track_delete")
+def on_track_delete(data):
+    global LAST_PLAYED, CURRENT_TRACK_ID, CURRENT_PLAY_ID
     _id = (data or {}).get("id")
     if not _id:
         return
     removed = False
-    with queue_lock:
-        new_q = deque()
-        while backend_queue:
-            itm = backend_queue.popleft()
-            if itm["id"] == _id:
+    with tracks_lock:
+        new_list = []
+        for itm in tracks:
+            if itm.get("id") == _id:
                 removed = True
                 continue
-            new_q.append(itm)
-        backend_queue.extend(new_q)
-    if removed:
-        emit_queue_update()
+            new_list.append(itm)
+        tracks.clear()
+        tracks.extend(new_list)
 
-@sio.on("flask_queue_play_now")
-def on_queue_play_now(data):
-    global SKIP_REPEAT_ONCE
+    if removed:
+        if CURRENT_TRACK_ID == _id:
+            CURRENT_PLAY_ID = str(uuid.uuid4())
+            CURRENT_TRACK_ID = None
+            LAST_PLAYED = None
+            fut = run_coro_safe(stop_playback())
+            if fut:
+                fut.add_done_callback(lambda f: f.exception())
+        emit_tracks_update()
+
+@sio.on("flask_track_play")
+def on_track_play(data):
     _id = (data or {}).get("id")
     if not _id:
         return
-
-    target = None
-    with queue_lock:
-        if PLAY_NOW_KEEP:
-            for itm in backend_queue:
-                if itm["id"] == _id:
-                    target = itm
-                    break
-            if target:
-                shadow = dict(target)
-                shadow["id"] = str(uuid.uuid4())
-                shadow["_shadow"] = True
-                backend_queue.appendleft(shadow)
-        else:
-            new_q = deque()
-            while backend_queue:
-                itm = backend_queue.popleft()
-                if itm["id"] == _id and not target:
-                    target = itm
-                else:
-                    new_q.append(itm)
-            backend_queue.extendleft(reversed(new_q))  # reorder preserved
-            if target:
-                backend_queue.appendleft(target)
-
-    if target:
-        if not PLAY_NOW_KEEP:
-            emit_queue_update()  # no modo KEEP evita piscar item duplicado na UI
-        if voice_client and (voice_client.is_playing() or voice_client.is_paused()):
-            SKIP_REPEAT_ONCE = True
-            voice_client.stop()
-        else:
-            fut = run_coro_safe(ensure_playing())
-            if fut:
-                fut.add_done_callback(lambda f: f.exception())
+    track = _get_track_by_id(_id)
+    if not track:
+        return
+    fut = run_coro_safe(play_track(track))
+    if fut:
+        fut.add_done_callback(lambda f: f.exception())
 
 @sio.on("flask_set_repeat")
 def on_set_repeat(data):
@@ -492,11 +441,6 @@ def on_set_repeat(data):
         sio.emit("repeat_state", {"repeat": REPEAT_CURRENT})
     except Exception:
         pass
-
-@sio.on("flask_set_play_now_keep")
-def on_set_play_now_keep(data):
-    global PLAY_NOW_KEEP
-    PLAY_NOW_KEEP = bool((data or {}).get("enabled", False))
 
 @sio.on("flask_disconnect_bot")
 def on_disconnect_bot():

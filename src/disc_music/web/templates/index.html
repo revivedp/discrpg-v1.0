@@ -57,11 +57,11 @@
         <div class="panel">
           <h2 class="panel-title"><span class="dot dot-magenta"></span> <span data-i18n="player.title">Player</span></h2>
 
-          <form id="add-form" action="{{ url_for('add_to_queue') }}" method="POST" class="grid-form">
+          <form id="add-form" action="{{ url_for('add_track') }}" method="POST" class="grid-form">
             <label for="music_link" data-i18n="player.addLink">Add link</label>
             <input type="text" id="music_link" name="music_link" required placeholder="https://youtu.be/..." data-i18n-placeholder="player.linkPlaceholder">
             <div class="form-actions">
-              <button id="add-submit" type="submit" class="btn-cyber" data-i18n="player.addToQueue">Add to Queue</button>
+              <button id="add-submit" type="submit" class="btn-cyber" data-i18n="player.addTrack">Add track</button>
             </div>
           </form>
 
@@ -74,19 +74,6 @@
               <form action="{{ url_for('pause') }}" method="POST">
                 <button id="pause-btn" class="icon-btn" type="submit" title="Pause" data-i18n-title="player.pauseTitle">
                   <svg viewBox="0 0 24 24" width="24" height="24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-                </button>
-              </form>
-              <form action="{{ url_for('stop') }}" method="POST">
-                <button id="stop-btn" class="icon-btn" type="submit" title="Stop" data-i18n-title="player.stopTitle">
-                  <svg viewBox="0 0 24 24" width="24" height="24"><rect x="6" y="6" width="12" height="12"/></svg>
-                </button>
-              </form>
-              <form action="{{ url_for('skip') }}" method="POST">
-                <button id="skip-btn" class="icon-btn" type="submit" title="Skip" data-i18n-title="player.skipTitle">
-                  <svg viewBox="0 0 24 24" width="24" height="24">
-                    <polygon points="5,4 14,12 5,20"/>
-                    <rect x="16" y="4" width="3" height="16"/>
-                  </svg>
                 </button>
               </form>
               <button id="repeat-btn" class="icon-btn" type="button" title="Repeat Track" data-i18n-title="player.repeatTitle">
@@ -109,38 +96,21 @@
         </div>
       </section>
 
-      <!-- Queue -->
+      <!-- Tracks -->
       <section class="col-lg-4 mb-4">
         <div class="panel">
-          <h2 class="panel-title"><span class="dot dot-lime"></span> <span data-i18n="queue.title">Queue</span></h2>
+          <h2 class="panel-title"><span class="dot dot-lime"></span> <span data-i18n="tracks.title">Tracks</span></h2>
 
-          <div class="queue-tools mb-3">
+          <div class="tracks-tools mb-3">
             <form action="{{ url_for('import_local_folder') }}" method="POST" enctype="multipart/form-data" class="grid-form">
-              <label for="music_files" data-i18n="queue.importLabel">Importar pasta (.webm)</label>
+              <label for="music_files" data-i18n="tracks.importLabel">Import folder (.webm)</label>
               <input id="music_files" name="music_files" type="file" accept=".webm" webkitdirectory directory multiple>
-              <button type="submit" class="btn-cyber" data-i18n="queue.importBtn">Importar músicas</button>
-            </form>
-
-            <form action="{{ url_for('set_play_now_keep') }}" method="POST" class="mt-2">
-              <input type="hidden" name="enabled" value="0">
-              <label class="queue-switch" for="persistir-musicas">
-                <input
-                  id="persistir-musicas"
-                  type="checkbox"
-                  name="enabled"
-                  value="1"
-                  {% if play_now_keep %}checked{% endif %}
-                  onchange="this.form.submit()">
-                <span class="queue-switch-track" aria-hidden="true">
-                  <span class="queue-switch-thumb"></span>
-                </span>
-                <span class="queue-switch-label" data-i18n="queue.persistLabel">Persistir Músicas</span>
-              </label>
+              <button type="submit" class="btn-cyber" data-i18n="tracks.importBtn">Import tracks</button>
             </form>
           </div>
 
-          <ul id="queue" class="queue-list" aria-live="polite"></ul>
-          <small class="text-muted d-block mt-2" style="font-size:.7rem;" data-i18n="queue.hint">Arraste para reordenar. Ações: ▶ = Play Now • ✕ = Remover</small>
+          <ul id="tracks" class="tracks-list" aria-live="polite"></ul>
+          <small class="text-muted d-block mt-2" style="font-size:.7rem;" data-i18n="tracks.hint">Ações: ▶ = Tocar • ✕ = Remover</small>
         </div>
       </section>
     </div>
@@ -181,21 +151,18 @@
           'player.title': 'Player',
           'player.addLink': 'Adicionar link',
           'player.linkPlaceholder': 'https://youtu.be/...',
-          'player.addToQueue': 'Adicionar na Fila',
+          'player.addTrack': 'Adicionar música',
           'player.playTitle': 'Tocar',
           'player.pauseTitle': 'Pausar',
-          'player.stopTitle': 'Parar',
-          'player.skipTitle': 'Pular',
           'player.repeatTitle': 'Repetir Música',
           'player.volume': 'Volume',
-          'queue.title': 'Fila',
-          'queue.importLabel': 'Importar pasta (.webm)',
-          'queue.importBtn': 'Importar músicas',
-          'queue.persistLabel': 'Persistir Músicas',
-          'queue.hint': 'Arraste para reordenar. Ações: ▶ = Play Now • ✕ = Remover',
-          'queue.playNowTitle': 'Tocar agora',
-          'queue.deleteTitle': 'Excluir',
-          'queue.adding': 'Baixando...'
+          'tracks.title': 'Músicas',
+          'tracks.importLabel': 'Importar pasta (.webm)',
+          'tracks.importBtn': 'Importar músicas',
+          'tracks.hint': 'Ações: ▶ = Tocar • ✕ = Remover',
+          'tracks.playTitle': 'Tocar',
+          'tracks.deleteTitle': 'Excluir',
+          'tracks.adding': 'Baixando...'
         },
         'en-US': {
           'status.online': 'Online',
@@ -210,21 +177,18 @@
           'player.title': 'Player',
           'player.addLink': 'Add link',
           'player.linkPlaceholder': 'https://youtu.be/...',
-          'player.addToQueue': 'Add to Queue',
+          'player.addTrack': 'Add track',
           'player.playTitle': 'Play',
           'player.pauseTitle': 'Pause',
-          'player.stopTitle': 'Stop',
-          'player.skipTitle': 'Skip',
           'player.repeatTitle': 'Repeat Track',
           'player.volume': 'Volume',
-          'queue.title': 'Queue',
-          'queue.importLabel': 'Import folder (.webm)',
-          'queue.importBtn': 'Import songs',
-          'queue.persistLabel': 'Persist Songs',
-          'queue.hint': 'Drag to reorder. Actions: ▶ = Play Now • ✕ = Remove',
-          'queue.playNowTitle': 'Play now',
-          'queue.deleteTitle': 'Delete',
-          'queue.adding': 'Downloading...'
+          'tracks.title': 'Tracks',
+          'tracks.importLabel': 'Import folder (.webm)',
+          'tracks.importBtn': 'Import tracks',
+          'tracks.hint': 'Actions: ▶ = Play • ✕ = Remove',
+          'tracks.playTitle': 'Play',
+          'tracks.deleteTitle': 'Delete',
+          'tracks.adding': 'Downloading...'
         }
       };
 
