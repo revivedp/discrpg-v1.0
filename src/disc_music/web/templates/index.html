@@ -93,6 +93,61 @@
               <output for="volume" class="vol-out">50%</output>
             </div>
           </div>
+
+          <div class="layers mt-4">
+            <h3 class="sub-title"><span data-i18n="layers.title">Layers</span></h3>
+            <div class="layers-grid">
+              <div class="layer-row" data-layer="music">
+                <div class="layer-info">
+                  <div class="layer-name" data-i18n="layers.music">Music</div>
+                  <div class="layer-now" id="layer-now-music">—</div>
+                </div>
+                <div class="layer-controls">
+                  <button type="button" class="layer-btn stop" data-layer="music" title="Stop" data-i18n-title="layers.stopTitle">⏹</button>
+                  <input type="range" id="layer-vol-music" class="slider-cyber layer-slider" data-layer="music" min="0" max="100" value="100" step="1">
+                  <output for="layer-vol-music" class="layer-vol-out" id="layer-out-music">100%</output>
+                </div>
+              </div>
+
+              <div class="layer-row" data-layer="amb1">
+                <div class="layer-info">
+                  <div class="layer-name" data-i18n="layers.amb1">Ambience 1</div>
+                  <div class="layer-now" id="layer-now-amb1">—</div>
+                </div>
+                <div class="layer-controls">
+                  <button type="button" class="layer-btn stop" data-layer="amb1" title="Stop" data-i18n-title="layers.stopTitle">⏹</button>
+                  <button type="button" class="layer-btn loop" data-layer="amb1" title="Loop" data-i18n-title="layers.loopTitle">⟲</button>
+                  <input type="range" id="layer-vol-amb1" class="slider-cyber layer-slider" data-layer="amb1" min="0" max="100" value="65" step="1">
+                  <output for="layer-vol-amb1" class="layer-vol-out" id="layer-out-amb1">65%</output>
+                </div>
+              </div>
+
+              <div class="layer-row" data-layer="amb2">
+                <div class="layer-info">
+                  <div class="layer-name" data-i18n="layers.amb2">Ambience 2</div>
+                  <div class="layer-now" id="layer-now-amb2">—</div>
+                </div>
+                <div class="layer-controls">
+                  <button type="button" class="layer-btn stop" data-layer="amb2" title="Stop" data-i18n-title="layers.stopTitle">⏹</button>
+                  <button type="button" class="layer-btn loop" data-layer="amb2" title="Loop" data-i18n-title="layers.loopTitle">⟲</button>
+                  <input type="range" id="layer-vol-amb2" class="slider-cyber layer-slider" data-layer="amb2" min="0" max="100" value="65" step="1">
+                  <output for="layer-vol-amb2" class="layer-vol-out" id="layer-out-amb2">65%</output>
+                </div>
+              </div>
+
+              <div class="layer-row" data-layer="sfx">
+                <div class="layer-info">
+                  <div class="layer-name" data-i18n="layers.sfx">SFX</div>
+                  <div class="layer-now" id="layer-now-sfx">—</div>
+                </div>
+                <div class="layer-controls">
+                  <button type="button" class="layer-btn stop" data-layer="sfx" title="Stop" data-i18n-title="layers.stopTitle">⏹</button>
+                  <input type="range" id="layer-vol-sfx" class="slider-cyber layer-slider" data-layer="sfx" min="0" max="100" value="100" step="1">
+                  <output for="layer-vol-sfx" class="layer-vol-out" id="layer-out-sfx">100%</output>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -100,6 +155,16 @@
       <section class="col-lg-4 mb-4">
         <div class="panel">
           <h2 class="panel-title"><span class="dot dot-lime"></span> <span data-i18n="tracks.title">Tracks</span></h2>
+
+          <div class="layer-target mb-3">
+            <label for="layer-target" data-i18n="layers.target">Play to layer</label>
+            <select id="layer-target" class="select-cyber">
+              <option value="music" data-i18n="layers.music">Music</option>
+              <option value="amb1" data-i18n="layers.amb1">Ambience 1</option>
+              <option value="amb2" data-i18n="layers.amb2">Ambience 2</option>
+              <option value="sfx" data-i18n="layers.sfx">SFX</option>
+            </select>
+          </div>
 
           <div class="tracks-tools mb-3">
             <form action="{{ url_for('import_local_folder') }}" method="POST" enctype="multipart/form-data" class="grid-form">
@@ -156,6 +221,14 @@
           'player.pauseTitle': 'Pausar',
           'player.repeatTitle': 'Repetir Música',
           'player.volume': 'Volume',
+          'layers.title': 'Faixas',
+          'layers.target': 'Tocar na faixa',
+          'layers.music': 'Música',
+          'layers.amb1': 'Ambiente 1',
+          'layers.amb2': 'Ambiente 2',
+          'layers.sfx': 'Efeitos',
+          'layers.stopTitle': 'Parar',
+          'layers.loopTitle': 'Loop',
           'tracks.title': 'Músicas',
           'tracks.importLabel': 'Importar pasta (.webm)',
           'tracks.importBtn': 'Importar músicas',
@@ -182,6 +255,14 @@
           'player.pauseTitle': 'Pause',
           'player.repeatTitle': 'Repeat Track',
           'player.volume': 'Volume',
+          'layers.title': 'Layers',
+          'layers.target': 'Play to layer',
+          'layers.music': 'Music',
+          'layers.amb1': 'Ambience 1',
+          'layers.amb2': 'Ambience 2',
+          'layers.sfx': 'SFX',
+          'layers.stopTitle': 'Stop',
+          'layers.loopTitle': 'Loop',
           'tracks.title': 'Tracks',
           'tracks.importLabel': 'Import folder (.webm)',
           'tracks.importBtn': 'Import tracks',

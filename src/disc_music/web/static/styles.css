@@ -518,6 +518,114 @@ body.cyber-bg::after{
   background: rgba(32,28,74,.72);
 }
 
+/* Layers (Mixer) */
+.sub-title{
+  font-family: "Orbitron", sans-serif;
+  font-size: 1.2rem;
+  letter-spacing: .4px;
+  margin: 0 0 12px 0;
+}
+
+.layer-target{
+  display: grid;
+  gap: 8px;
+}
+
+.select-cyber{
+  height: 40px;
+  border-radius: 10px;
+  padding: 0 10px;
+  background: rgba(20,25,71,.65);
+  border: 1px solid rgba(112,132,227,.33);
+  color: #dce8ff;
+  outline: none;
+}
+.select-cyber:focus{
+  border-color: rgba(0,231,255,.6);
+  box-shadow: 0 0 0 3px rgba(0,231,255,.15);
+}
+
+.layers-grid{
+  display: grid;
+  gap: 10px;
+}
+
+.layer-row{
+  background: linear-gradient(180deg, rgba(14,18,56,.86), rgba(9,12,40,.93));
+  border: 1px solid rgba(151,98,231,.36);
+  border-radius: 10px;
+  padding: 10px 12px;
+  box-shadow: 0 0 12px rgba(85,130,255,.16), inset 0 0 0 1px rgba(255,255,255,.03);
+}
+
+.layer-info{
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.layer-name{
+  font-weight: 700;
+  letter-spacing: .3px;
+}
+
+.layer-now{
+  flex: 1;
+  text-align: right;
+  color: rgba(213,220,245,.82);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.layer-controls{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.layer-btn{
+  background: rgba(32,28,74,.72);
+  border: 1px solid rgba(146,122,224,.46);
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  border-radius: 8px;
+  line-height: 1;
+  padding: 0;
+  color: rgba(228,236,255,.94);
+  transition: border-color .2s, transform .12s, box-shadow .2s;
+}
+
+.layer-btn:hover{
+  border-color: rgba(0,231,255,.5);
+  transform: translateY(-2px);
+}
+
+.layer-btn.loop.loop-active{
+  border-color: rgba(0,231,255,.75);
+  box-shadow: 0 0 12px rgba(0,231,255,.22);
+}
+
+.layer-slider{
+  flex: 1;
+}
+
+.layer-vol-out{
+  font-weight: 700;
+  min-width: 48px;
+  text-align: right;
+  color: var(--accent);
+}
+
 .tracks-btn.play{
   color: #ffc24e;
 }

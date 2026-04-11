@@ -13,6 +13,16 @@ REPEAT_ENABLED = False
 DEFAULT_BOT_TOKEN = os.getenv("DISC_MUSIC_BOT_TOKEN", "")
 DEFAULT_VOICE_CHANNEL_ID = os.getenv("DISC_MUSIC_VOICE_CHANNEL_ID", "")
 
+LAYER_STATE = {
+    "master": LAST_VOLUME,
+    "layers": {
+        "music": {"playing": False, "id": None, "title": None, "volume": 100, "loop": False},
+        "amb1": {"playing": False, "id": None, "title": None, "volume": 65, "loop": True},
+        "amb2": {"playing": False, "id": None, "title": None, "volume": 65, "loop": True},
+        "sfx": {"playing": False, "count": 0, "volume": 100},
+    },
+}
+
 CACHE_DIR = Path(os.getenv("DISC_MUSIC_CACHE_DIR", Path.cwd() / "cache"))
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 IMPORT_DIR = CACHE_DIR
@@ -63,12 +73,14 @@ def on_request_status_ping():
     socketio.emit('bot_status', {'online': BOT_ONLINE}, to=request.sid)
     socketio.emit('volume_state', {'volume': LAST_VOLUME}, to=request.sid)
     socketio.emit('repeat_state', {'repeat': REPEAT_ENABLED}, to=request.sid)
+    socketio.emit('layer_state', LAYER_STATE, to=request.sid)
 
 @socketio.on('connect')
 def on_ws_connect():
     socketio.emit('bot_status', {'online': BOT_ONLINE}, to=request.sid)
     socketio.emit('volume_state', {'volume': LAST_VOLUME}, to=request.sid)
     socketio.emit('repeat_state', {'repeat': REPEAT_ENABLED}, to=request.sid)
+    socketio.emit('layer_state', LAYER_STATE, to=request.sid)
 
 @socketio.on('disconnect')
 def on_ws_disconnect():
@@ -81,6 +93,13 @@ def on_ws_disconnect():
 @socketio.on('bot_tracks_update')
 def on_bot_tracks_update(data):
     socketio.emit('bot_tracks_update', data)
+
+@socketio.on('bot_layer_state')
+def on_bot_layer_state(data):
+    global LAYER_STATE
+    if isinstance(data, dict) and data.get('layers'):
+        LAYER_STATE = data
+    socketio.emit('layer_state', LAYER_STATE)
 
 @socketio.on('flask_request_tracks')
 def on_flask_request_tracks():
@@ -95,6 +114,7 @@ def on_set_volume(data):
         v = 50
     v = max(0, min(100, v))
     LAST_VOLUME = v
+    LAYER_STATE['master'] = v
     socketio.emit('flask_set_volume', {'volume': v})
     # também devolve estado (garante sincronia)
     socketio.emit('volume_state', {'volume': v}, to=request.sid)
@@ -113,6 +133,27 @@ def on_set_repeat(data):
     REPEAT_ENABLED = bool((data or {}).get('repeat'))
     socketio.emit('flask_set_repeat', {'repeat': REPEAT_ENABLED})
     socketio.emit('repeat_state', {'repeat': REPEAT_ENABLED})
+
+@socketio.on('layer_play')
+def on_layer_play(data):
+    socketio.emit('flask_layer_play', data)
+
+@socketio.on('layer_stop')
+def on_layer_stop(data):
+    socketio.emit('flask_layer_stop', data)
+
+@socketio.on('layer_set_volume')
+def on_layer_set_volume(data):
+    socketio.emit('flask_layer_set_volume', data)
+
+@socketio.on('layer_set_loop')
+def on_layer_set_loop(data):
+    socketio.emit('flask_layer_set_loop', data)
+
+@socketio.on('request_layer_state')
+def on_request_layer_state():
+    socketio.emit('layer_state', LAYER_STATE, to=request.sid)
+    socketio.emit('flask_request_layer_state')
 
 @socketio.on('repeat_state')
 def on_repeat_state(data):

@@ -3,10 +3,47 @@ window.socket = socket;
 
 const tracksEl = document.getElementById('tracks');
 const repeatBtn = document.getElementById('repeat-btn');
+const layerTargetEl = document.getElementById('layer-target');
+
+const layerNowEls = {
+  music: document.getElementById('layer-now-music'),
+  amb1: document.getElementById('layer-now-amb1'),
+  amb2: document.getElementById('layer-now-amb2'),
+  sfx: document.getElementById('layer-now-sfx'),
+};
+
+const layerVolEls = {
+  music: document.getElementById('layer-vol-music'),
+  amb1: document.getElementById('layer-vol-amb1'),
+  amb2: document.getElementById('layer-vol-amb2'),
+  sfx: document.getElementById('layer-vol-sfx'),
+};
+
+const layerOutEls = {
+  music: document.getElementById('layer-out-music'),
+  amb1: document.getElementById('layer-out-amb1'),
+  amb2: document.getElementById('layer-out-amb2'),
+  sfx: document.getElementById('layer-out-sfx'),
+};
+
+const layerStopBtns = Array.from(document.querySelectorAll('.layer-btn.stop'));
+const layerLoopBtns = Array.from(document.querySelectorAll('.layer-btn.loop'));
 
 let addPending = false;
 let addTimeout = null;
 let latestItems = [];
+let latestLayerState = null;
+
+function clampPercent(v, fallback){
+  const n = parseInt(v, 10);
+  if(Number.isNaN(n)) return fallback;
+  return Math.max(0, Math.min(100, n));
+}
+
+function getTargetLayer(){
+  const v = (layerTargetEl && layerTargetEl.value) || 'music';
+  return (v === 'music' || v === 'amb1' || v === 'amb2' || v === 'sfx') ? v : 'music';
+}
 
 function t(key, fallback){
   try{
@@ -28,7 +65,7 @@ function createTrackItem(item){
   playBtn.type='button'; playBtn.className='tracks-btn play'; playBtn.title=t('tracks.playTitle', 'Play'); playBtn.textContent='▶';
   playBtn.addEventListener('click', e=>{
     e.stopPropagation();
-    socket.emit('track_play', { id: item.id });
+    socket.emit('layer_play', { layer: getTargetLayer(), id: item.id });
   });
 
   const delBtn = document.createElement('button');
@@ -54,8 +91,93 @@ function renderTracks(items){
   }
 }
 
-socket.on('connect', ()=> socket.emit('flask_request_tracks'));
+function requestInitialState(){
+  socket.emit('flask_request_tracks');
+  socket.emit('request_layer_state');
+}
+
+socket.on('connect', requestInitialState);
 socket.on('bot_tracks_update', data => renderTracks((data&&data.tracks)||[]));
+
+function reflectLayerVolume(layer, v){
+  const slider = layerVolEls[layer];
+  const out = layerOutEls[layer];
+  if(slider){ slider.value = v; }
+  if(out){ out.textContent = v + '%'; }
+}
+
+function reflectLayerNow(layer, text){
+  const el = layerNowEls[layer];
+  if(el) el.textContent = text;
+}
+
+function applyLayerState(state){
+  if(!state || typeof state !== 'object' || !state.layers) return;
+  latestLayerState = state;
+  const layers = state.layers;
+
+  (['music','amb1','amb2','sfx']).forEach(layer=>{
+    const st = layers[layer] || {};
+    const vol = clampPercent(st.volume, layerVolEls[layer] ? layerVolEls[layer].value : 100);
+    reflectLayerVolume(layer, vol);
+
+    if(layer === 'sfx'){
+      const rawCount = parseInt(st.count, 10);
+      const count = Number.isNaN(rawCount) ? 0 : Math.max(0, rawCount);
+      reflectLayerNow('sfx', st.playing ? ('(' + count + ')') : '—');
+      return;
+    }
+
+    const title = st.playing ? (st.title || st.id || '—') : '—';
+    reflectLayerNow(layer, title);
+  });
+
+  // Loop buttons (amb1/amb2)
+  layerLoopBtns.forEach(btn=>{
+    const layer = btn.dataset.layer;
+    const st = layers[layer] || {};
+    btn.classList.toggle('loop-active', !!st.loop);
+  });
+}
+
+socket.on('layer_state', data=> applyLayerState(data));
+
+// If we're already connected by the time this script loads, request immediately.
+if(socket.connected) requestInitialState();
+
+// Layer controls
+const layerVolumeThrottle = {};
+Object.entries(layerVolEls).forEach(([layer, slider])=>{
+  const out = layerOutEls[layer];
+  if(!slider || !out) return;
+  slider.addEventListener('input', ()=>{
+    const val = clampPercent(slider.value, 100);
+    slider.value = val;
+    out.textContent = val + '%';
+
+    if(layerVolumeThrottle[layer]) return;
+    layerVolumeThrottle[layer] = setTimeout(()=> layerVolumeThrottle[layer] = null, 120);
+    socket.emit('layer_set_volume', { layer, volume: val });
+  });
+});
+
+layerStopBtns.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const layer = btn.dataset.layer;
+    if(!layer) return;
+    socket.emit('layer_stop', { layer });
+  });
+});
+
+layerLoopBtns.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const layer = btn.dataset.layer;
+    if(!layer) return;
+    const next = !btn.classList.contains('loop-active');
+    btn.classList.toggle('loop-active', next);
+    socket.emit('layer_set_loop', { layer, loop: next });
+  });
+});
 
 if(repeatBtn){
   repeatBtn.addEventListener('click', ()=>{
@@ -89,6 +211,7 @@ function enableAdd(){
 document.addEventListener('app-language-changed', ()=>{
   renderTracks(latestItems);
   if(!addPending) enableAdd();
+  // Titles for play/delete are rerendered; layer buttons use data-i18n-title.
 });
 
 if(addForm && addInput && addBtn){
